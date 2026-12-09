@@ -4,13 +4,15 @@ Local MCP server that scores how much a text reads like LLM output and says what
 
 ## Install and register
 
-Linux, macOS and Windows, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and git installed:
+Linux, macOS and Windows, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and git installed. Clone this repository to a folder where it stays (for example `~/sci-text-tools`, on Windows `C:\Users\me\sci-text-tools`), not into a project or temporary folder: the registered server runs from there. Then run the check once, so that uv installs Python and the dependencies listed at the top of `german.py` before the first MCP start (Claude Code gives a server about 30 seconds to answer), and register the server:
 
 ```sh
+git clone https://github.com/Santuzius/sci-text-tools.git ~/sci-text-tools
+uv run --script ~/sci-text-tools/humanizer/german.py check ~/sci-text-tools/README.md
 claude mcp add --scope user humanizer -- uv run --script <path to this folder>/german.py
 ```
 
-On Windows write the path with backslashes, for example `C:\Users\me\sci-text-tools\humanizer\german.py`. The first start lets uv install Python and the dependencies listed at the top of `german.py`; later starts take a few seconds.
+On Windows write the path with backslashes, for example `C:\Users\me\sci-text-tools\humanizer\german.py`. Later starts take a few seconds.
 
 With Nix, `./mcp-humanizer` does the same with nixpkgs' Python and clones the pinned upstream commit once into `~/.local/share/mcp-humanizer/`:
 

@@ -21,6 +21,7 @@ Prerequisites, depending on the choice:
 
 - **Docker** for the three MCP servers in `mcp-web-search/`: [Docker Desktop](https://docs.docker.com/desktop/) on Windows and macOS, Docker Engine with the Compose plugin on Linux.
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/)** and **git** for web-renderer and the humanizer; uv installs Python and the dependencies itself.
+  - On Windows, PowerShell's default execution policy blocks the uv installer; run it as the uv documentation shows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`. Git: [Git for Windows](https://git-scm.com/downloads/win). Open a new terminal afterwards, so both are on the path.
 
 ## Companion skills
 
