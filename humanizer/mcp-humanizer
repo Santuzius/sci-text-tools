@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Entry point for MCP clients (Claude Code, Zed). Runs aousabdo/humanizer-mcp over stdio with the German tool from german.py added, pinned to one reviewed commit, under nixpkgs' Python with its dependencies (mcp_1: upstream requires mcp<2, which removed mcp.server.fastmcp). The source is cloned once into ~/.local/share/mcp-humanizer; the server itself makes no network calls.
+set -euo pipefail
+repo=https://github.com/aousabdo/humanizer-mcp.git
+commit=15234f866010fa6bf20a0492a27a5ea0ddd1dccc
+src="${XDG_DATA_HOME:-$HOME/.local/share}/mcp-humanizer/$commit"
+if [ ! -d "$src/src/humanizer_mcp" ]; then
+    mkdir -p "$src"
+    git -C "$src" init -q
+    git -C "$src" fetch -q --depth 1 "$repo" "$commit" >&2
+    git -C "$src" checkout -q FETCH_HEAD
+fi
+here="$(dirname "$(readlink -f "$0")")"
+export PYTHONPATH="$src/src"
+exec nix-shell -p "python3.withPackages (ps: [ ps.mcp_1 ps.pydantic ps.simplemma ])" --run "python3 $here/german.py $*"

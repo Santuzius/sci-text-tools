@@ -1,0 +1,126 @@
+# Web search and paper research MCP servers for AI agents (Claude Code, Zed and other MCP clients).
+#
+#   searxng      SearXNG metasearch engine. No API key, no tracking.
+#   mcp-searxng  Exposes SearXNG over MCP. General web search.
+#   arxiv-mcp    blazickjp/arxiv-mcp-server. Field-scoped arXiv queries, LaTeX retrieval by section, citation-graph traversal, BibTeX export.
+#   fetcher-mcp  jae-jae/fetcher-mcp. Renders pages in headless Chromium (Playwright) and returns the main content as Markdown (Readability), for pages that load their content with JavaScript.
+#
+# Everything binds to 127.0.0.1 on the host. Nothing is reachable from the network.
+# Data (SearXNG's generated config, downloaded papers) lives under MCP_DATA_DIR, default ./data; set it in .env (see .env.example).
+
+# Fixed project name, so the containers keep their identity wherever this folder is checked out.
+name: mcp-web-search
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      # Writable config dir, because the image drops uwsgi.ini and friends in here.
+      - ${MCP_DATA_DIR:-./data}/searxng-config:/etc/searxng
+      # settings.yml itself is tracked in the repo and mounted read-only over the top.
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      SEARXNG_BASE_URL: "http://localhost:8888/"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+
+  mcp-searxng:
+    image: isokoliuk/mcp-searxng:latest
+    container_name: mcp-searxng
+    restart: unless-stopped
+    depends_on:
+      - searxng
+    ports:
+      - "127.0.0.1:8899:8899"
+    environment:
+      # Container to container, so SearXNG's host port mapping is irrelevant here.
+      SEARXNG_URL: "http://searxng:8080"
+      # Presence of this switches from stdio to HTTP transport, serving MCP at /mcp so several clients share one container.
+      MCP_HTTP_PORT: "8899"
+      # Must be 0.0.0.0 inside the container, otherwise the process binds the container's own loopback and the port mapping can never reach it. The host side stays pinned to 127.0.0.1 by the ports entry above.
+      MCP_HTTP_HOST: "0.0.0.0"
+      # The server's limits are per client IP, and every client here arrives from the same Docker bridge address, so a handful of parallel agents count as one client. With the defaults (20 session starts and 8 requests in flight per IP) a job search with six agents was answered mostly with "Too many requests" and "Server busy". The real ceiling is the search engines behind SearXNG, not this process.
+      MCP_RATE_INIT_MAX: "300"
+      MCP_RATE_SESSION_MAX: "3000"
+      MCP_HTTP_STATELESS_MAX_IN_FLIGHT: "64"
+      MCP_HTTP_STATELESS_MAX_IN_FLIGHT_PER_IP: "64"
+      MCP_TOOL_MAX_IN_FLIGHT: "64"
+      MCP_TOOL_RATE_MAX: "3000"
+      # Loads mcp-searxng-patches/fallback.mjs: fallback engines when SearXNG's own return too little, and an explicit "engines blocked, wait N minutes" error instead of an empty result. The SEARXNG_* variables below are read by that file, not by upstream.
+      NODE_OPTIONS: "--import /patches/fallback.mjs"
+      SEARXNG_FALLBACK_MIN_RESULTS: "5"
+      # Tested 2026-10-11 from this host: these answered while Brave, DuckDuckGo (html.duckduckgo.com), Qwant and Google were blocked. `duckduckgo web` is a default engine now (settings.yml), so its blocked sibling `duckduckgo` sits here in case it recovers. Bing was dropped: it ignores `site:`, drops query words and mixes in spam.
+      SEARXNG_FALLBACK_ENGINES: "duckduckgo,yahoo,mojeek,yep,presearch"
+      SEARXNG_FALLBACK_SITE_ENGINES: "yahoo"
+      # Must match search.suspended_times.SearxEngineCaptcha in settings.yml (seconds there, minutes here).
+      SEARXNG_CAPTCHA_SUSPEND_MINUTES: "10"
+    volumes:
+      - ./mcp-searxng-patches:/patches:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+
+  arxiv-mcp:
+    # No image is published on Docker Hub, but the repo ships a Dockerfile, and Compose can build straight from the git URL without cloning.
+    build:
+      context: https://github.com/blazickjp/arxiv-mcp-server.git
+    container_name: arxiv-mcp
+    restart: unless-stopped
+    # --storage-path is a CLI option rather than an env var. The image entrypoint is `python -m arxiv_mcp_server`, so this is appended to it.
+    command: ["--storage-path", "/data/papers"]
+    ports:
+      - "127.0.0.1:8900:8900"
+    volumes:
+      - ${MCP_DATA_DIR:-./data}/arxiv-mcp-papers:/data/papers
+      # Auto-imported by CPython's site module. Enforces arXiv's one-request-per-three-seconds rule at the HTTP transport layer (upstream's own limiter has gaps), and trims its ~2 min retry budget so a degraded arXiv fails fast with status=rate_limited instead of stalling the agent. Fails open: if the site-packages path ever moves, the file is simply never imported.
+      - ./arxiv-patches/sitecustomize.py:/app/.venv/lib/python3.11/site-packages/sitecustomize.py:ro
+    environment:
+      TRANSPORT: "streamable-http"
+      # Same container-loopback trap as mcp-searxng above. Upstream default is 127.0.0.1.
+      HOST: "0.0.0.0"
+      PORT: "8900"
+      # The server has DNS-rebinding protection, so the Host header clients actually send has to be listed or requests are rejected.
+      ALLOWED_HOSTS: "127.0.0.1:8900,localhost:8900"
+      ALLOWED_ORIGINS: "http://127.0.0.1:8900,http://localhost:8900"
+      # Read by sitecustomize.py above, not by upstream. ARXIV_MIN_INTERVAL is arXiv's stated limit of one request every three seconds (https://info.arxiv.org/help/api/tou.html); do not lower it.
+      ARXIV_MIN_INTERVAL: "3"
+      ARXIV_MAX_RETRIES: "2"
+      ARXIV_MAX_BACKOFF_SECONDS: "8"
+      ARXIV_HTTP_TIMEOUT: "20"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+
+  fetcher-mcp:
+    image: ghcr.io/jae-jae/fetcher-mcp:latest
+    container_name: fetcher-mcp
+    restart: unless-stopped
+    # The image's default command already serves Streamable HTTP at /mcp on 0.0.0.0:3000, so no bind override is needed here.
+    ports:
+      - "127.0.0.1:8901:3000"
+    # Chromium uses /dev/shm for rendering; Docker's 64 MB default makes it crash on heavier pages.
+    shm_size: "1gb"
+    environment:
+      NODE_ENV: "production"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"

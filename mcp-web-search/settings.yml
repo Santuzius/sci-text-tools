@@ -1,0 +1,34 @@
+# SearXNG configuration. Overrides only, everything else comes from upstream defaults.
+# Mounted read-only at /etc/searxng/settings.yml by docker-compose.yml.
+
+use_default_settings:
+  engines:
+    # Yandex is never used. Removed rather than disabled: a disabled engine can still be queried explicitly through the `engines` parameter.
+    remove:
+      - yandex
+      - yandex api
+      - yandex images
+      - yandex music
+
+server:
+  # Only ever bound to 127.0.0.1 by the compose file, so this is not security-critical here. Change it if you expose SearXNG beyond localhost.
+  secret_key: "localhost-only"
+  # The rate limiter exists to stop public instances being scraped. It would only throttle our own agent, so it is off.
+  limiter: false
+  image_proxy: false
+
+search:
+  # REQUIRED. Upstream ships `html` only, but MCP clients use the JSON API, and without `json` here every search returns HTTP 403.
+  formats:
+    - html
+    - json
+  # Upstream suspends an engine for an hour after a CAPTCHA. With parallel agents every engine gets one sooner or later, and an hour-long suspension of all of them at once is what left whole job searches with zero results. Retrying after 10 minutes costs one failed request per engine at worst.
+  suspended_times:
+    SearxEngineCaptcha: 600
+
+# Upstream's `duckduckgo` scrapes html.duckduckgo.com and got a CAPTCHA on the very first request from this host; `duckduckgo web` goes through DuckDuckGo's browser API and answered (tested 2026-10-11). Swapped rather than both enabled, to avoid duplicate results. Agents still get `duckduckgo` as a fallback engine (mcp-searxng-patches/fallback.mjs).
+engines:
+  - name: duckduckgo web
+    disabled: false
+  - name: duckduckgo
+    disabled: true

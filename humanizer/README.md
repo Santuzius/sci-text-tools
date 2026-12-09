@@ -1,0 +1,42 @@
+# humanizer
+
+Local MCP server that scores how much a text reads like LLM output and says what to change. It wraps [aousabdo/humanizer-mcp](https://github.com/aousabdo/humanizer-mcp), pinned to the reviewed commit `15234f8` (v0.2.0: standard library plus `mcp` and `pydantic`, no network calls), and adds one tool for German text from `german.py` without changing upstream code. Nothing leaves the machine; the hosted instance of upstream is not used.
+
+## Install and register
+
+Linux, macOS and Windows, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and git installed:
+
+```sh
+claude mcp add --scope user humanizer -- uv run --script <path to this folder>/german.py
+```
+
+On Windows write the path with backslashes, for example `C:\Users\me\sci-text-tools\humanizer\german.py`. The first start lets uv install Python and the dependencies listed at the top of `german.py`; later starts take a few seconds.
+
+With Nix, `./mcp-humanizer` does the same with nixpkgs' Python and clones the pinned upstream commit once into `~/.local/share/mcp-humanizer/`:
+
+```sh
+claude mcp add --scope user humanizer <path to this folder>/mcp-humanizer
+```
+
+Without MCP, `uv run --script german.py check FILE...` (or `./mcp-humanizer check FILE...`) prints the German report for each file.
+
+## Tools
+
+| Tool | Use |
+|---|---|
+| `humanizer_analyze_german` | German text or a `.tex` file by `path`: LaTeX stripped, sentence lengths, burstiness, colons, semicolons, paragraph uniformity, hits from the word list with line numbers |
+| `humanizer_analyze_ai_tells` | risk score, reasons, fix list (English) |
+| `humanizer_quick_vocab_scan` | word and phrase scan (English) |
+| `humanizer_get_rewrite_instructions` | rewrite plan by text type (`academic` etc.) |
+| `humanizer_compare_before_after` | metrics of two versions side by side |
+| `humanizer_humanize_text` | mechanical rewrite; do not use on German or LaTeX |
+
+## Word list
+
+`ki_woerter_de.md` is a Markdown table `Wort | lieber` with words and phrases that sound generated, and a suggested replacement. Its introduction explains the matching rules (word starts, `"whole words"`, `?` and `*`, `(Verb)` for every inflected form). The list is read on every call, so edits apply without a restart.
+
+To use a list of your own instead, set `HUMANIZER_WORDLIST` to its path, either in the registration (`claude mcp add --scope user humanizer -e HUMANIZER_WORDLIST=<path to list> -- uv run --script <path>/german.py`) or in a `.env` file in this folder; `.env.example` shows the line. The environment variable wins over `.env`. Copy `ki_woerter_de.md` as a start, since the custom list replaces the bundled one.
+
+## Limits
+
+The upstream word lists, phrase lists and the contraction check are English; use `humanizer_analyze_german` for German. On German text only the language-free upstream signals carry: sentence-length variation (burstiness), paragraph uniformity and dash count. LaTeX's `--` counts as an em dash there, so strip LaTeX before using the upstream tools. `humanizer_humanize_text` swaps English words and inserts contractions; on German it does nothing useful and on LaTeX it can break markup.
