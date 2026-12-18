@@ -46,3 +46,4 @@ Wörter und Wendungen, die nach KI klingen. Das MCP-Tool `humanizer_analyze_germ
 | gedeutet | wie in "gedeutet wird ...": interpretiert, erklärt, betrachtet |
 | hervorrufen (Verb) | verursacht werden, entstehen durch |
 | zurückgehen (Verb) | wie "zurückgehen auf": verursacht werden, entstehen durch |
+| "eigens" | selbst, getrennt, auf … abgestimmt oder streichen |
