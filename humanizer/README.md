@@ -26,7 +26,7 @@ Without MCP, `uv run --script german.py check FILE...` (or `./mcp-humanizer chec
 
 | Tool | Use |
 |---|---|
-| `humanizer_analyze_german` | German text or a `.tex` file by `path`: LaTeX stripped, sentence lengths, burstiness, colons, semicolons, paragraph uniformity, hits from the word list with line numbers |
+| `humanizer_analyze_german` | German text or a `.tex` file by `path`: LaTeX stripped, sentence lengths, burstiness, colons, semicolons, paragraph uniformity, readability with the hardest sentences, hits from the word list with line numbers |
 | `humanizer_analyze_ai_tells` | risk score, reasons, fix list (English) |
 | `humanizer_quick_vocab_scan` | word and phrase scan (English) |
 | `humanizer_get_rewrite_instructions` | rewrite plan by text type (`academic` etc.) |
@@ -38,6 +38,12 @@ Without MCP, `uv run --script german.py check FILE...` (or `./mcp-humanizer chec
 `ki_woerter_de.md` is a Markdown table `Wort | lieber` with words and phrases that sound generated, and a suggested replacement. Its introduction explains the matching rules (word starts, `"whole words"`, `?` and `*`, `(Verb)` for every inflected form). The list is read on every call, so edits apply without a restart.
 
 To use a list of your own instead, set `HUMANIZER_WORDLIST` to its path, either in the registration (`claude mcp add --scope user humanizer -e HUMANIZER_WORDLIST=<path to list> -- uv run --script <path>/german.py`) or in a `.env` file in this folder; `.env.example` shows the line. The environment variable wins over `.env`. Copy `ki_woerter_de.md` as a start, since the custom list replaces the bundled one.
+
+## Readability
+
+`lesbarkeit` rates every sentence with the first [Wiener Sachtextformel](https://de.wikipedia.org/wiki/Lesbarkeitsindex#Wiener_Sachtextformel), which combines sentence length with the shares of long, polysyllabic and monosyllabic words into a school grade: 4 is very easy, 15 and more very hard. The report gives the median of the text and the ten hardest sentences of at least 20 words, each with its line, its Gunning Fog index (`fog`), its Wiener value (`wiener`) and the median of the Wiener values over it and its two neighbours on each side (`umgebung`). The list is ordered by Gunning Fog, which reacts more to sentence length and so finds sentences worth splitting. The index is `0.4 · (words + percentage of complex words)`, and a word counts as complex from four syllables instead of the original three, because German words are longer. PlagAware also adapts the index to German but does not publish how, so the values differ from its own. PlagAware colours sentences by such a [median over five](https://www.plagaware.com/de/ki-detektor) by default, so a short sentence between hard ones appears red there too.
+
+Both formulas know only lengths. In technical text the long terms dominate the value of a single sentence, so use the list to find sentences to read again, not as a score to push down.
 
 ## Limits
 

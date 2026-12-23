@@ -12,4 +12,4 @@ if [ ! -d "$src/src/humanizer_mcp" ]; then
 fi
 here="$(dirname "$(readlink -f "$0")")"
 export PYTHONPATH="$src/src"
-exec nix-shell -p "python3.withPackages (ps: [ ps.mcp_1 ps.pydantic ps.simplemma ])" --run "python3 $here/german.py $*"
+exec nix-shell -p "python3.withPackages (ps: [ ps.mcp_1 ps.pydantic ps.simplemma ps.pyphen ])" --run "python3 $here/german.py $*"

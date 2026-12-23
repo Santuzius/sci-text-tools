@@ -4,12 +4,13 @@
 #     "mcp>=1.2,<2",
 #     "pydantic>=2",
 #     "simplemma",
+#     "pyphen",
 #     "humanizer-mcp @ git+https://github.com/aousabdo/humanizer-mcp@15234f866010fa6bf20a0492a27a5ea0ddd1dccc",
 # ]
 # ///
 """German extension of aousabdo/humanizer-mcp: adds the tool humanizer_analyze_german to the upstream server and starts it unchanged.
 
-The upstream word lists are English, so on German text this tool reports what carries in any language (sentence lengths, burstiness, paragraph uniformity), counts colons and semicolons, and searches an editable word list; entries marked (Verb) match every inflected form via simplemma. The list is ki_woerter_de.md beside this file unless HUMANIZER_WORDLIST names another one, as an environment variable or in a .env file beside this file (the environment variable wins). The list is read on every call, so edits apply without a restart. `python3 german.py check FILE...` prints the same report without MCP; without Nix, `uv run --script german.py` installs the dependencies listed in the header above.
+The upstream word lists are English, so on German text this tool reports what carries in any language (sentence lengths, burstiness, paragraph uniformity), counts colons and semicolons, rates the readability of each sentence with the first Wiener Sachtextformel and a Gunning Fog index adapted to German, and searches an editable word list; entries marked (Verb) match every inflected form via simplemma. The list is ki_woerter_de.md beside this file unless HUMANIZER_WORDLIST names another one, as an environment variable or in a .env file beside this file (the environment variable wins). The list is read on every call, so edits apply without a restart. `python3 german.py check FILE...` prints the same report without MCP; without Nix, `uv run --script german.py` installs the dependencies listed in the header above.
 """
 
 import json
@@ -19,10 +20,12 @@ import re
 import statistics
 import sys
 
+import pyphen
 import simplemma
 from humanizer_mcp import server as h
 
 HIER = pathlib.Path(__file__).resolve().parent
+TRENNUNG = pyphen.Pyphen(lang="de_DE")
 ABKUERZUNGEN = ["z. B.", "d. h.", "u. a.", "o. Ä.", "bzw.", "vgl.", "ggf.", "evtl.", "ca.", "usw.", "etc.", "Abschn.", "Kap.", "Tab.", "Abb.", "Gl.", "Nr.", "S."]
 
 
@@ -58,10 +61,10 @@ def liste_lesen() -> list[tuple[str, str, re.Pattern, str]]:
 
 def latex_entfernen(s: str) -> str:
     s = "\n".join(z for z in s.splitlines() if not z.lstrip().startswith("%"))
-    s = re.sub(r"\\begin\{(table|figure|equation|align)\*?\}.*?\\end\{\1\*?\}", "", s, flags=re.S)
+    s = re.sub(r"\\begin\{(table|tabular|tabularx|longtable|figure|equation|align)\*?\}.*?\\end\{\1\*?\}", "", s, flags=re.S)
     s = re.sub(r"\\(chapter|section|subsection|subsubsection|paragraph)\*?\{[^}]*\}", "\n", s)
     s = re.sub(r"\\label\{[^}]*\}", "", s)
-    s = re.sub(r"\\(text|paren)?cite[pt]?(\[[^\]]*\])*\{[^}]*\}", "", s)
+    s = re.sub(r"\\(text|paren)?cite[pst]?((\[[^\]]*\])*\{[^}]*\})+", "", s)
     s = re.sub(r"\$[^$]*\$", "X", s)
     s = re.sub(r"\\(ref|eqref|autoref)\{[^}]*\}", "1", s)
     s = re.sub(r"\\(textbf|textit|emph|acs|acl|ac)\{([^}]*)\}", r"\2", s)
@@ -75,6 +78,59 @@ def saetze(text: str) -> list[str]:
     for a in ABKUERZUNGEN:
         text = text.replace(a, a.replace(".", "<P>"))
     return [s.replace("<P>", ".") for s in h.split_sentences(text)]
+
+
+def woerter_und_silben(satz: str) -> tuple[list[str], list[int]]:
+    """Words of a sentence without numbers, and the syllables of each. Syllables come from hyphenation patterns, which miss a syllable of a single letter at the start of a word ("aber")."""
+    woerter = re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", satz)
+    return woerter, [len(TRENNUNG.positions(w)) + 1 for w in woerter]
+
+
+def gunning_fog(satz: str) -> float | None:
+    """Gunning Fog index for one sentence: 0.4 * (words + percentage of complex words). A word counts as complex from four syllables instead of the original three, because German words are longer. None if the sentence has no words."""
+    woerter, silben = woerter_und_silben(satz)
+    if not woerter:
+        return None
+    return 0.4 * (len(woerter) + 100 * sum(k >= 4 for k in silben) / len(woerter))
+
+
+def wiener_sachtextformel(satz: str) -> float | None:
+    """First Wiener Sachtextformel for one sentence, roughly a school grade: 4 is very easy, 15 and more very hard. None if the sentence has no words."""
+    woerter, silben = woerter_und_silben(satz)
+    if not woerter:
+        return None
+    n = len(woerter)
+    dreisilbig = 100 * sum(k >= 3 for k in silben) / n
+    lang = 100 * sum(len(w) > 6 for w in woerter) / n
+    einsilbig = 100 * sum(k == 1 for k in silben) / n
+    return 0.1935 * dreisilbig + 0.1672 * n + 0.1297 * lang - 0.0327 * einsilbig - 0.875
+
+
+def lesbarkeit(roh: str, latex: bool) -> dict:
+    """Readability of the text and its ten hardest sentences of at least 20 words, ordered by the Gunning Fog index, which reacts more to sentence length than the Wiener Sachtextformel. Shorter sentences are left out because only their long words make them score high, which splitting cannot change. "umgebung" is the median of the Wiener values over the sentence and its two neighbours on each side, the default display of PlagAware. A paragraph or list item always ends a sentence, so headings and lists do not merge into one."""
+    def ohne_befehle(s: str) -> str:
+        return re.sub(r"\\[a-zA-Z]+\*?\s*", "", latex_entfernen(s)) if latex else s
+
+    absaetze = re.split(r"\n\s*\n", ohne_befehle(re.sub(r"\\item\b", "\n\n", roh) if latex else roh))
+    bewertet = [(s, w) for a in absaetze for s in saetze(a) if (w := wiener_sachtextformel(s)) is not None]
+    werte = [w for _, w in bewertet]
+    zeilen = [ohne_befehle(z) for z in roh.splitlines()]
+    schwer = []
+    for i, (satz, wert) in enumerate(bewertet):
+        if h.count_words(satz) < 20:
+            continue
+        schwer.append({
+            "zeile": next((nr for nr, z in enumerate(zeilen, 1) if satz[:40] in z), None),
+            "fog": round(gunning_fog(satz), 1),
+            "wiener": round(wert, 1),
+            "umgebung": round(statistics.median(werte[max(0, i - 2):i + 3]), 1),
+            "woerter": h.count_words(satz),
+            "satz": satz[:120],
+        })
+    return {
+        "wiener_median": round(statistics.median(werte), 1) if werte else None,
+        "schwerste_saetze": sorted(schwer, key=lambda e: -e["fog"])[:10],
+    }
 
 
 def analysieren(roh: str, latex: bool) -> dict:
@@ -100,6 +156,7 @@ def analysieren(roh: str, latex: bool) -> dict:
         "doppelpunkte": text.count(":"),
         "semikolons": text.count(";"),
         "absaetze": h.check_paragraph_uniformity(text),
+        "lesbarkeit": lesbarkeit(roh, latex),
         "ki_woerter": treffer,
         "ziele": "Burstiness etwa 0,5 (über 0,45, nicht künstlich hoch), 0 Semikolons, Doppelpunkte nur vor Formeln und Listen, Satzlänge im Mittel etwa 15 Wörter, wenige Sätze über 30 Wörter",
         "liste": str(liste_pfad()),
@@ -113,7 +170,7 @@ def analysieren(roh: str, latex: bool) -> dict:
 async def analyze_german(path: str = "", text: str = "", latex: bool | None = None) -> str:
     """Analyze German text, plain or LaTeX, for what makes it read like LLM output.
 
-    Give either `path` (a local file, e.g. a .tex chapter) or `text`. LaTeX is stripped before counting (formulas become X, tables, equations, citations and labels are removed); `latex` defaults to true for .tex files and for text containing LaTeX commands. Returns sentence count and lengths, burstiness, colons, semicolons, paragraph uniformity, and hits from the editable German AI-word list with line number, suggested replacement and context. A hit is a hint, not a ban: a technical term may be right.
+    Give either `path` (a local file, e.g. a .tex chapter) or `text`. LaTeX is stripped before counting (formulas become X, tables, equations, citations and labels are removed); `latex` defaults to true for .tex files and for text containing LaTeX commands. Returns sentence count and lengths, burstiness, colons, semicolons, paragraph uniformity, readability (Wiener Sachtextformel and Gunning Fog: higher is harder) with the ten hardest sentences of at least 20 words by Gunning Fog, and hits from the editable German AI-word list with line number, suggested replacement and context. A hit is a hint, not a ban: a technical term may be right, and a sentence may score high only because of its long technical words.
     """
     if path:
         roh = pathlib.Path(path).expanduser().read_text(encoding="utf-8")
