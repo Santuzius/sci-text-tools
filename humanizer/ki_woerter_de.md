@@ -24,6 +24,7 @@ Wörter und Wendungen, die nach KI klingen. Das MCP-Tool `humanizer_analyze_germ
 | es sei angemerkt | streichen |
 | unterstreichen (Verb) | zeigen; nur im übertragenen Sinn, „unterstrichen“ als Formatierung bleibt stehen |
 | verdeutlichen (Verb) | zeigen |
+| "verdeutlicht" | zeigen |
 | gibt Auskunft | zeigt |
 | verwert | nutzen |
 | "Abbild" | Ersatz, Modell, Bild, Darstellung |
@@ -33,6 +34,8 @@ Wörter und Wendungen, die nach KI klingen. Das MCP-Tool `humanizer_analyze_germ
 | "etwa" | ungefähr (vor Zahlen), beispielsweise, zum Beispiel (vor Beispielen) |
 | ist gezeigt | gilt, zeigt sich, wurde festgestellt |
 | besagen (Verb)| bedeuten, lauten |
+| "besagt" | bedeuten, lauten |
+| "besagte" | bedeuten, lauten |
 | "gleich wie" | unabhängig davon, wie |
 | "gleich welch*" | unabhängig davon, welch... |
 | "gleich wo" | unabhängig davon, wo |
@@ -42,7 +45,7 @@ Wörter und Wendungen, die nach KI klingen. Das MCP-Tool `humanizer_analyze_germ
 | ", also" | folgernd: sodass, deshalb, und demzufolge; erklärend („X, also Y“ = das heißt): das heißt, Klammer oder streichen |
 | wertig | zahlen (dreiwertig, zweiwertig): streichen |
 | ", denn" | weil, da |
-| beruhen (Verb) | basieren, sich stürzen |
+| stützen (Verb) | Sonderfall "sich stützen auf": nicht streichen, sondern mit "beruhen auf" und "basieren auf" ungefähr gleichmäßig mischen, je nachdem, was passt: stützen für Belege und Entscheidungen, beruhen für die Grundlage einer Aussage, basieren für das, worauf etwas aufgebaut ist |
 | gedeutet | wie in "gedeutet wird ...": interpretiert, erklärt, betrachtet |
 | hervorrufen (Verb) | verursacht werden, entstehen durch |
 | zurückgehen (Verb) | wie "zurückgehen auf": verursacht werden, entstehen durch |
