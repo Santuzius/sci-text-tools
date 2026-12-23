@@ -2,6 +2,12 @@
 
 Local MCP server that scores how much a text reads like LLM output and says what to change. It wraps [aousabdo/humanizer-mcp](https://github.com/aousabdo/humanizer-mcp), pinned to the reviewed commit `15234f8` (v0.2.0: standard library plus `mcp` and `pydantic`, no network calls), and adds one tool for German text from `german.py` without changing upstream code. Nothing leaves the machine; the hosted instance of upstream is not used.
 
+## Example result
+
+[PlagAware's AI detection](https://www.plagaware.com/de/ki-detektor) on a German scientific text of about 48,500 words whose style was revised with `humanizer_analyze_german`. Green marks wording untypical of AI-generated text, red marks typical wording:
+
+![PlagAware overview of the whole text: almost entirely green, with a few thin red lines](example-plagaware.png)
+
 ## Install and register
 
 Linux, macOS and Windows, with [uv](https://docs.astral.sh/uv/getting-started/installation/) and git installed. Clone this repository to a folder where it stays (for example `~/sci-text-tools`, on Windows `C:\Users\me\sci-text-tools`), not into a project or temporary folder: the registered server runs from there. Then run the check once, so that uv installs Python and the dependencies listed at the top of `german.py` before the first MCP start (Claude Code gives a server about 30 seconds to answer), and register the server:
