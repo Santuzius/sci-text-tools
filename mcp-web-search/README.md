@@ -9,7 +9,7 @@ Self-hosted web search, page rendering and paper research, exposed to AI agents 
 | `arxiv-mcp`   | `8900`    | `http://127.0.0.1:8900/mcp/`   | arXiv paper research (19 tools)            |
 | `fetcher-mcp` | `8901`    | `http://127.0.0.1:8901/mcp`    | Pages rendered in headless Chromium        |
 
-Pages none of these can read (pagination, forms, rows without links, job lists from applicant tracking systems) are handled by `web-renderer` from [agent-browser-nix](https://github.com/Santuzius/agent-browser-nix), a host-side MCP server rather than a container.
+Pages none of these can read (pagination, forms, rows without links, job lists from applicant tracking systems) are handled by `web-renderer` from [agent-web-renderer](https://github.com/Santuzius/agent-web-renderer), a host-side MCP server rather than a container.
 
 All four bind to `127.0.0.1` on the host. Nothing is reachable from the network.
 
@@ -52,7 +52,7 @@ docker logs fetcher-mcp | tail -3
 
 ## When fetcher-mcp is not enough
 
-fetcher-mcp misses "Mehr laden" buttons, pagination, iframes, forms and the list items Readability throws away. `web-renderer` from agent-browser-nix (MCP tools `render_page`, `render_pages`, `find_careers`, `ats_jobs`, and the same on the command line) covers those. It replaced the `render-page.py` script that used to live here.
+fetcher-mcp misses "Mehr laden" buttons, pagination, iframes, forms and the list items Readability throws away. `web-renderer` from agent-web-renderer (MCP tools `render_page`, `render_pages`, `find_careers`, `ats_jobs`, and the same on the command line) covers those. It replaced the `render-page.py` script that used to live here.
 
 ## Wiring
 
