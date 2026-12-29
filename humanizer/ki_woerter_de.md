@@ -50,3 +50,5 @@ Wörter und Wendungen, die nach KI klingen. Das MCP-Tool `humanizer_analyze_germ
 | hervorrufen (Verb) | verursacht werden, entstehen durch |
 | zurückgehen (Verb) | wie "zurückgehen auf": verursacht werden, entstehen durch |
 | "eigens" | selbst, getrennt, auf … abgestimmt oder streichen |
+| selbst umgesetzt | im Rahmen dieser Arbeit implementiert |
+| "verfährt" | Satz direkt formulieren („So verfährt auch X, das Y tut“: „Auch X tut Y“), vorgehen |
